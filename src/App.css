@@ -186,6 +186,18 @@
   border-color: var(--accent-color);
 }
 
+.btn-trash {
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.btn-trash:hover {
+  background: var(--bg-hover);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .draft-pulse {
   width: 8px;
   height: 8px;
@@ -285,6 +297,22 @@
 
 .active-filters-info button:hover {
   color: var(--accent-hover);
+}
+
+.toast-message {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+  box-shadow: var(--shadow-lg);
+  z-index: 1000;
+  animation: slideUp 0.3s ease;
 }
 
 .fragments-container {

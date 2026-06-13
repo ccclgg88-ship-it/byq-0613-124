@@ -22,6 +22,8 @@
   --accent-glow: rgba(212, 165, 116, 0.25);
   --danger: #e05555;
   --danger-bg: rgba(224, 85, 85, 0.1);
+  --danger-color: #e05555;
+  --danger-hover: #f06565;
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.5);
@@ -139,4 +141,15 @@ input, textarea {
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }

@@ -34,11 +34,18 @@ export default function FragmentDetail({
   hasPrev, 
   hasNext,
   relatedFragments,
-  onRelatedClick 
+  onRelatedClick,
+  onEdit,
+  onMoveToTrash,
+  isTrashed = false,
+  onRestore,
+  onDelete
 }) {
   const [imageError, setImageError] = useState(false)
   const [showImageZoom, setShowImageZoom] = useState(false)
   const [copiedColor, setCopiedColor] = useState(null)
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false)
+  const [toastMessage, setToastMessage] = useState('')
 
   useEffect(() => {
     if (isOpen) {
@@ -86,6 +93,39 @@ export default function FragmentDetail({
     }
   }
 
+  const handleEdit = () => {
+    if (onEdit) {
+      onEdit(fragment)
+    }
+  }
+
+  const handleMoveToTrash = () => {
+    if (onMoveToTrash) {
+      onMoveToTrash(fragment)
+      showToast('已移入回收站')
+    }
+  }
+
+  const handleRestore = () => {
+    if (onRestore) {
+      onRestore(fragment.id)
+      showToast('已恢复到主墙')
+    }
+  }
+
+  const handleDelete = () => {
+    if (onDelete) {
+      onDelete(fragment.id)
+      setShowConfirmDelete(false)
+      showToast('已彻底删除')
+    }
+  }
+
+  const showToast = (message) => {
+    setToastMessage(message)
+    setTimeout(() => setToastMessage(''), 2500)
+  }
+
   if (!isOpen || !fragment) return null
 
   const { type, title, content, imageUrl, colors, tags = [], createdAt } = fragment
@@ -130,14 +170,54 @@ export default function FragmentDetail({
 
         <div className="detail-content">
           <div className="detail-header">
-            <div className="detail-type-badge">
-              <span className="badge-icon">{MEDIA_TYPE_ICONS[type]}</span>
-              <span className="badge-label">{MEDIA_TYPE_LABELS[type]}</span>
-            </div>
-            <span className="detail-date">{formatDate(createdAt)}</span>
+          <div className="detail-type-badge">
+            <span className="badge-icon">{MEDIA_TYPE_ICONS[type]}</span>
+            <span className="badge-label">{MEDIA_TYPE_LABELS[type]}</span>
           </div>
+          <span className="detail-date">{formatDate(createdAt)}</span>
+        </div>
 
-          <h1 className="detail-title">{title}</h1>
+        <div className="detail-actions">
+          {!isTrashed ? (
+            <>
+              <button className="action-btn action-edit" onClick={handleEdit}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+                <span>编辑</span>
+              </button>
+              <button className="action-btn action-trash" onClick={handleMoveToTrash}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+                <span>移入回收站</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="action-btn action-restore" onClick={handleRestore}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M3 12s5-7 10-7 10 7 10 7-5 7-10 7-10-7-10-7z" />
+                  <path d="M12 22V12" />
+                </svg>
+                <span>恢复</span>
+              </button>
+              <button className="action-btn action-delete" onClick={() => setShowConfirmDelete(true)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+                <span>彻底删除</span>
+              </button>
+            </>
+          )}
+        </div>
+
+        <h1 className="detail-title">{title}</h1>
 
           {hasImage && (
             <div className="detail-image-container" onClick={handleImageClick}>
@@ -241,20 +321,45 @@ export default function FragmentDetail({
       </div>
 
       {showImageZoom && imageUrl && (
-        <div className="image-zoom-overlay" onClick={() => setShowImageZoom(false)}>
-          <button className="zoom-close" onClick={() => setShowImageZoom(false)}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <path d="M18 6L6 18M6 6l12 12" />
+      <div className="image-zoom-overlay" onClick={() => setShowImageZoom(false)}>
+        <button className="zoom-close" onClick={() => setShowImageZoom(false)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <img
+          src={imageError ? PLACEHOLDER_IMAGE : imageUrl}
+          alt={title}
+          className="zoom-image"
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
+    )}
+
+    {showConfirmDelete && (
+      <div className="confirm-overlay" onClick={() => setShowConfirmDelete(false)}>
+        <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
+          <div className="confirm-icon">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M15 9l-6 6M9 9l6 6" />
             </svg>
-          </button>
-          <img
-            src={imageError ? PLACEHOLDER_IMAGE : imageUrl}
-            alt={title}
-            className="zoom-image"
-            onClick={(e) => e.stopPropagation()}
-          />
+          </div>
+          <h3 className="confirm-title">确认删除</h3>
+          <p className="confirm-desc">删除后将无法恢复，确定要彻底删除这个碎片吗？</p>
+          <div className="confirm-actions">
+            <button className="btn btn-secondary" onClick={() => setShowConfirmDelete(false)}>取消</button>
+            <button className="btn btn-danger" onClick={handleDelete}>确认删除</button>
+          </div>
         </div>
-      )}
-    </>
+      </div>
+    )}
+
+    {toastMessage && (
+      <div className="toast-message">
+        {toastMessage}
+      </div>
+    )}
+  </>
   )
 }

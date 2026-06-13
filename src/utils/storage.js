@@ -21,6 +21,7 @@ export const MEDIA_TYPE_ICONS = {
 
 const STORAGE_KEYS = {
   FRAGMENTS: 'inspiration_fragments',
+  TRASHED_FRAGMENTS: 'inspiration_trashed_fragments',
   DRAFT: 'inspiration_draft',
   DRAFT_UPDATED_AT: 'inspiration_draft_updated_at',
   USER_PREFERENCES: 'inspiration_preferences'
@@ -233,4 +234,67 @@ export function getRelatedFragments(currentFragment, allFragments, limit = 4) {
     .filter(f => f.matchScore > 0)
     .sort((a, b) => b.matchScore - a.matchScore)
     .slice(0, limit)
+}
+
+export function getTrashedFragments() {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.TRASHED_FRAGMENTS)
+    return data ? JSON.parse(data) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveTrashedFragments(trashedFragments) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.TRASHED_FRAGMENTS, JSON.stringify(trashedFragments))
+  } catch (e) {
+    console.error('保存回收站碎片失败:', e)
+  }
+}
+
+export function moveToTrash(fragment) {
+  const fragments = getFragments() || []
+  const trashed = getTrashedFragments()
+  
+  const updatedFragments = fragments.filter(f => f.id !== fragment.id)
+  const trashedFragment = {
+    ...fragment,
+    isPublished: false,
+    trashedAt: Date.now()
+  }
+  
+  saveFragments(updatedFragments)
+  saveTrashedFragments([trashedFragment, ...trashed])
+  
+  return { success: true, fragments: updatedFragments, trashed: [trashedFragment, ...trashed] }
+}
+
+export function restoreFromTrash(fragmentId) {
+  const trashed = getTrashedFragments()
+  const fragments = getFragments() || []
+  
+  const fragmentToRestore = trashed.find(f => f.id === fragmentId)
+  if (!fragmentToRestore) {
+    return { success: false, error: '碎片不存在' }
+  }
+  
+  const updatedTrashed = trashed.filter(f => f.id !== fragmentId)
+  const restoredFragment = {
+    ...fragmentToRestore,
+    isPublished: true,
+    trashedAt: undefined
+  }
+  
+  saveTrashedFragments(updatedTrashed)
+  saveFragments([restoredFragment, ...fragments])
+  
+  return { success: true, fragments: [restoredFragment, ...fragments], trashed: updatedTrashed }
+}
+
+export function deleteFromTrash(fragmentId) {
+  const trashed = getTrashedFragments()
+  const updatedTrashed = trashed.filter(f => f.id !== fragmentId)
+  saveTrashedFragments(updatedTrashed)
+  return { success: true, trashed: updatedTrashed }
 }

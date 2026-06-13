@@ -16,7 +16,7 @@ import './AddFragmentModal.css'
 const MAX_TAGS = 5
 const MAX_COLORS = 5
 
-export default function AddFragmentModal({ isOpen, onClose, onSubmit, initialDraft, onDraftSave }) {
+export default function AddFragmentModal({ isOpen, onClose, onSubmit, initialDraft, onDraftSave, editingFragment }) {
   const [type, setType] = useState(MEDIA_TYPES.TEXT)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
@@ -30,25 +30,40 @@ export default function AddFragmentModal({ isOpen, onClose, onSubmit, initialDra
   const fileInputRef = useRef(null)
 
   useEffect(() => {
-    if (initialDraft && isOpen) {
-      setType(initialDraft.type || MEDIA_TYPES.TEXT)
-      setTitle(initialDraft.title || '')
-      setContent(initialDraft.content || '')
-      setTags(initialDraft.tags || [])
-      setColors(initialDraft.colors && initialDraft.colors.length > 0 ? initialDraft.colors : [''])
-      setImageUrl(initialDraft.imageUrl || '')
-    } else if (isOpen) {
-      setType(MEDIA_TYPES.TEXT)
-      setTitle('')
-      setContent('')
-      setTags([])
-      setTagsInput('')
-      setColors([''])
-      setImageUrl('')
-      setError('')
-      setShowPreview(false)
+    if (isOpen) {
+      if (editingFragment) {
+        setType(editingFragment.type || MEDIA_TYPES.TEXT)
+        setTitle(editingFragment.title || '')
+        setContent(editingFragment.content || '')
+        setTags(editingFragment.tags || [])
+        setColors(editingFragment.colors && editingFragment.colors.length > 0 ? editingFragment.colors : [''])
+        setImageUrl(editingFragment.imageUrl || '')
+        setTagsInput('')
+        setError('')
+        setShowPreview(false)
+      } else if (initialDraft) {
+        setType(initialDraft.type || MEDIA_TYPES.TEXT)
+        setTitle(initialDraft.title || '')
+        setContent(initialDraft.content || '')
+        setTags(initialDraft.tags || [])
+        setColors(initialDraft.colors && initialDraft.colors.length > 0 ? initialDraft.colors : [''])
+        setImageUrl(initialDraft.imageUrl || '')
+        setTagsInput('')
+        setError('')
+        setShowPreview(false)
+      } else {
+        setType(MEDIA_TYPES.TEXT)
+        setTitle('')
+        setContent('')
+        setTags([])
+        setTagsInput('')
+        setColors([''])
+        setImageUrl('')
+        setError('')
+        setShowPreview(false)
+      }
     }
-  }, [initialDraft, isOpen])
+  }, [initialDraft, isOpen, editingFragment])
 
   const currentDraft = useMemo(() => ({
     type,
@@ -205,18 +220,19 @@ export default function AddFragmentModal({ isOpen, onClose, onSubmit, initialDra
       .map((c) => formatHex(c))
 
     const fragment = {
-      id: generateId(),
+      id: editingFragment?.id || generateId(),
       type,
       title: title.trim(),
       content: content.trim(),
       tags,
       colors: type === MEDIA_TYPES.COLOR_PALETTE ? validColors : [],
       imageUrl: imageUrl || '',
-      createdAt: Date.now(),
+      createdAt: editingFragment?.createdAt || Date.now(),
+      updatedAt: Date.now(),
       isPublished: true
     }
 
-    onSubmit(fragment)
+    onSubmit(fragment, editingFragment ? 'update' : 'create')
   }
 
   const getPreviewFragment = () => {
@@ -246,8 +262,8 @@ export default function AddFragmentModal({ isOpen, onClose, onSubmit, initialDra
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-header-left">
-            <h2>添加灵感碎片</h2>
-            <span className="modal-draft-tag">自动保存草稿</span>
+            <h2>{editingFragment ? '编辑灵感碎片' : '添加灵感碎片'}</h2>
+            {!editingFragment && <span className="modal-draft-tag">自动保存草稿</span>}
           </div>
           <button className="close-btn" onClick={onClose}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -454,7 +470,7 @@ export default function AddFragmentModal({ isOpen, onClose, onSubmit, initialDra
               取消
             </button>
             <button type="button" className="btn btn-primary" onClick={handleSubmit}>
-              发布碎片
+              {editingFragment ? '保存修改' : '发布碎片'}
             </button>
           </div>
         </div>

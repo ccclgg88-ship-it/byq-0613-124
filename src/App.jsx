@@ -6,6 +6,7 @@ import MasonryGrid from './components/MasonryGrid'
 import SearchBar from './components/SearchBar'
 import TagCloud from './components/TagCloud'
 import SortSelector from './components/SortSelector'
+import TrashPage from './components/TrashPage'
 import {
   MEDIA_TYPES,
   MEDIA_TYPE_LABELS,
@@ -23,7 +24,12 @@ import {
   filterByType,
   sortFragments,
   getAllTags,
-  getRelatedFragments
+  getRelatedFragments,
+  getTrashedFragments,
+  saveTrashedFragments,
+  moveToTrash,
+  restoreFromTrash,
+  deleteFromTrash
 } from './utils/storage'
 import { mockFragments } from './data/mockData'
 import './App.css'
@@ -38,16 +44,20 @@ const FILTER_OPTIONS = [
 
 export default function App() {
   const [fragments, setFragments] = useState([])
+  const [trashedFragments, setTrashedFragments] = useState([])
   const [activeFilter, setActiveFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTags, setSelectedTags] = useState([])
   const [sortBy, setSortBy] = useState(SORT_OPTIONS.NEWEST)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [initialDraft, setInitialDraft] = useState(null)
+  const [editingFragment, setEditingFragment] = useState(null)
   const [hasDraft, setHasDraft] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [selectedFragment, setSelectedFragment] = useState(null)
   const [showDetail, setShowDetail] = useState(false)
+  const [showTrashPage, setShowTrashPage] = useState(false)
+  const [toastMessage, setToastMessage] = useState('')
 
   useEffect(() => {
     const stored = getFragments()
@@ -56,6 +66,11 @@ export default function App() {
     } else {
       setFragments(mockFragments)
       saveFragments(mockFragments)
+    }
+
+    const trashed = getTrashedFragments()
+    if (trashed) {
+      setTrashedFragments(trashed)
     }
 
     const draft = getDraft()
@@ -74,6 +89,11 @@ export default function App() {
     requestAnimationFrame(() => {
       setLoaded(true)
     })
+  }, [])
+
+  const showToast = useCallback((message) => {
+    setToastMessage(message)
+    setTimeout(() => setToastMessage(''), 2500)
   }, [])
 
   const publishedFragments = useMemo(() =>
@@ -108,14 +128,26 @@ export default function App() {
     setInitialDraft(null)
   }
 
-  const handleSubmitFragment = (newFragment) => {
-    const updatedFragments = [newFragment, ...fragments]
-    setFragments(updatedFragments)
-    saveFragments(updatedFragments)
+  const handleSubmitFragment = (fragment, action = 'create') => {
+    if (action === 'update') {
+      const updatedFragments = fragments.map(f => 
+        f.id === fragment.id ? fragment : f
+      )
+      setFragments(updatedFragments)
+      saveFragments(updatedFragments)
+      setSelectedFragment(fragment)
+      showToast('修改保存成功')
+    } else {
+      const updatedFragments = [fragment, ...fragments]
+      setFragments(updatedFragments)
+      saveFragments(updatedFragments)
+      showToast('发布成功')
+    }
     clearDraft()
     setHasDraft(false)
     setIsModalOpen(false)
     setInitialDraft(null)
+    setEditingFragment(null)
   }
 
   const handleDraftSaved = (draft) => {
@@ -192,6 +224,48 @@ export default function App() {
     }
   }, [publishedFragments])
 
+  const handleEdit = useCallback((fragment) => {
+    setEditingFragment(fragment)
+    setIsModalOpen(true)
+    setShowDetail(false)
+  }, [])
+
+  const handleMoveToTrash = useCallback((fragment) => {
+    const result = moveToTrash(fragment)
+    if (result.success) {
+      setFragments(result.fragments)
+      setTrashedFragments(result.trashed)
+      if (selectedFragment && selectedFragment.id === fragment.id) {
+        setShowDetail(false)
+        setTimeout(() => setSelectedFragment(null), 300)
+      }
+      showToast('已移入回收站')
+    } else {
+      showToast('移入失败')
+    }
+  }, [selectedFragment, showToast])
+
+  const handleRestore = useCallback((fragmentId) => {
+    const result = restoreFromTrash(fragmentId)
+    if (result.success) {
+      setFragments(result.fragments)
+      setTrashedFragments(result.trashed)
+      showToast('已恢复到主墙')
+    } else {
+      showToast('恢复失败')
+    }
+  }, [showToast])
+
+  const handleDelete = useCallback((fragmentId) => {
+    const result = deleteFromTrash(fragmentId)
+    if (result.success) {
+      setTrashedFragments(result.trashed)
+      showToast('已彻底删除')
+    } else {
+      showToast('删除失败')
+    }
+  }, [showToast])
+
   const relatedFragments = useMemo(() => {
     if (!selectedFragment) return []
     return getRelatedFragments(selectedFragment, publishedFragments)
@@ -204,49 +278,73 @@ export default function App() {
 
   const publishedCount = fragments.filter(f => f.isPublished).length
   const draftCount = hasDraft ? 1 : 0
+  const trashedCount = trashedFragments.length
 
   return (
     <div className={`app ${loaded ? 'app-loaded' : ''}`}>
-      <header className="app-header">
-        <div className="header-glow" />
-        <div className="header-content">
-          <div className="header-left">
-            <div className="header-brand">
-              <span className="brand-mark">◈</span>
-              <div className="header-title">
-                <h1>灵感碎片墙</h1>
-                <p className="header-subtitle">深夜的灵光 · 俱乐部的拼贴画</p>
+      {showTrashPage ? (
+        <TrashPage
+          fragments={trashedFragments}
+          onBack={() => setShowTrashPage(false)}
+          onRestore={handleRestore}
+          onDelete={handleDelete}
+          onFragmentClick={(fragment) => {
+            setSelectedFragment(fragment)
+            setShowDetail(true)
+          }}
+        />
+      ) : (
+        <>
+          <header className="app-header">
+            <div className="header-glow" />
+            <div className="header-content">
+              <div className="header-left">
+                <div className="header-brand">
+                  <span className="brand-mark">◈</span>
+                  <div className="header-title">
+                    <h1>灵感碎片墙</h1>
+                    <p className="header-subtitle">深夜的灵光 · 俱乐部的拼贴画</p>
+                  </div>
+                </div>
+                <div className="header-stats">
+                  <span className="stat-chip">
+                    <span className="stat-num">{publishedCount}</span>
+                    <span className="stat-label">碎片</span>
+                  </span>
+                  {draftCount > 0 && (
+                    <span className="stat-chip stat-draft-chip">
+                      <span className="stat-dot" />
+                      <span className="stat-num">{draftCount}</span>
+                      <span className="stat-label">草稿</span>
+                      <button className="stat-clear-btn" onClick={handleClearDraft}>清除</button>
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="header-actions">
+                {trashedCount > 0 && (
+                  <button className="btn btn-trash" onClick={() => setShowTrashPage(true)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <path d="M3 6h18" />
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                    </svg>
+                    <span>回收站 ({trashedCount})</span>
+                  </button>
+                )}
+                {hasDraft && (
+                  <button className="btn btn-draft" onClick={handleAddClick}>
+                    <span className="draft-pulse" />
+                    继续编辑
+                  </button>
+                )}
+                <button className="btn btn-add" onClick={handleAddClick}>
+                  <span className="add-plus">+</span>
+                  添加碎片
+                </button>
               </div>
             </div>
-            <div className="header-stats">
-              <span className="stat-chip">
-                <span className="stat-num">{publishedCount}</span>
-                <span className="stat-label">碎片</span>
-              </span>
-              {draftCount > 0 && (
-                <span className="stat-chip stat-draft-chip">
-                  <span className="stat-dot" />
-                  <span className="stat-num">{draftCount}</span>
-                  <span className="stat-label">草稿</span>
-                  <button className="stat-clear-btn" onClick={handleClearDraft}>清除</button>
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="header-actions">
-            {hasDraft && (
-              <button className="btn btn-draft" onClick={handleAddClick}>
-                <span className="draft-pulse" />
-                继续编辑
-              </button>
-            )}
-            <button className="btn btn-add" onClick={handleAddClick}>
-              <span className="add-plus">+</span>
-              添加碎片
-            </button>
-          </div>
-        </div>
-      </header>
+          </header>
 
       <main className="app-main">
         <div className="search-and-sort">
@@ -317,6 +415,7 @@ export default function App() {
         onSubmit={handleSubmitFragment}
         initialDraft={initialDraft}
         onDraftSave={handleDraftSaved}
+        editingFragment={editingFragment}
       />
 
       {selectedFragment && (
@@ -330,8 +429,21 @@ export default function App() {
           hasNext={currentFragmentIndex < filteredAndSortedFragments.length - 1}
           relatedFragments={relatedFragments}
           onRelatedClick={handleRelatedClick}
+          onEdit={handleEdit}
+          onMoveToTrash={handleMoveToTrash}
+          isTrashed={!selectedFragment.isPublished && selectedFragment.trashedAt}
+          onRestore={handleRestore}
+          onDelete={handleDelete}
         />
       )}
+    </>
+  )}
+
+  {toastMessage && (
+    <div className="toast-message">
+      {toastMessage}
     </div>
-  )
+  )}
+</div>
+)
 }
